@@ -12,7 +12,7 @@ class CommentController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Comment::with('user');
+        $query = Comment::with(['user', 'commentable']);
 
         if ($request->filled('commentable_type') && $request->filled('commentable_id')) {
             $query->where('commentable_type', $request->commentable_type)
@@ -33,14 +33,14 @@ class CommentController extends Controller
         $validated['user_id'] = $request->user()->id;
 
         $comment = Comment::create($validated);
-        $comment->load('user');
+        $comment->load(['user', 'commentable']);
 
         return response()->json($comment, Response::HTTP_CREATED);
     }
 
     public function show(Comment $comment): JsonResponse
     {
-        $comment->load('user');
+        $comment->load(['user', 'commentable']);
 
         return response()->json($comment);
     }

@@ -12,7 +12,7 @@ class ReaderController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(Reader::all());
+        return response()->json(Reader::withCount('comments')->get());
     }
 
     public function store(Request $request): JsonResponse
@@ -29,6 +29,8 @@ class ReaderController extends Controller
 
     public function show(Reader $reader): JsonResponse
     {
+        $reader->loadCount('comments');
+
         return response()->json($reader);
     }
 

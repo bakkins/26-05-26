@@ -12,7 +12,20 @@ class BookController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(Book::all());
+        return response()->json(Book::withCount('comments')->get());
+    }
+
+    public function search(Request $request): JsonResponse
+    {
+        $title = $request->query('title');
+
+        if (!$title) {
+            return response()->json([]);
+        }
+
+        $books = Book::where('title', 'like', '%' . $title . '%')->get();
+
+        return response()->json($books);
     }
 
     public function store(Request $request): JsonResponse
@@ -30,6 +43,8 @@ class BookController extends Controller
 
     public function show(Book $book): JsonResponse
     {
+        $book->loadCount('comments');
+
         return response()->json($book);
     }
 

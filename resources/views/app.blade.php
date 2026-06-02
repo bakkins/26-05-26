@@ -275,14 +275,14 @@ async function saveReader() {
 async function loadBooks() {
   try {
     booksCache = await api('GET', '/books');
-    _('books-tbody').innerHTML = booksCache.length ? booksCache.map((b,i) => `<tr><td>${esc(b.title)}</td><td>${esc(b.isbn)}</td><td>${b.available_copies}</td><td><button class="btn btn-sm btn-primary edit-book" data-idx="${i}">✎</button> <button class="btn btn-sm btn-danger delete-book" data-id="${b.id}">✕</button> <button class="btn btn-sm comments-book" data-idx="${i}">Koment</button></td></tr>`).join('') : '<tr><td colspan="4" class="empty">Nav grāmatu</td></tr>';
+    _('books-tbody').innerHTML = booksCache.length ? booksCache.map((b,i) => `<tr><td>${esc(b.title)}</td><td>${esc(b.isbn)}</td><td>${b.available_copies}</td><td><button class="btn btn-sm btn-primary edit-book" data-idx="${i}">✎</button> <button class="btn btn-sm btn-danger delete-book" data-id="${b.id}">✕</button> <button class="btn btn-sm comments-book" data-idx="${i}">Koment${b.comments_count > 0 ? ' ('+b.comments_count+')' : ''}</button></td></tr>`).join('') : '<tr><td colspan="4" class="empty">Nav grāmatu</td></tr>';
   } catch(e) { _('books-tbody').innerHTML = '<tr><td colspan="4" class="loading">Kļūda</td></tr>'; }
 }
 
 async function loadReaders() {
   try {
     readersCache = await api('GET', '/readers');
-    _('readers-tbody').innerHTML = readersCache.length ? readersCache.map((r,i) => `<tr><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td><button class="btn btn-sm btn-primary edit-reader" data-idx="${i}">✎</button> <button class="btn btn-sm btn-danger delete-reader" data-id="${r.id}">✕</button> <button class="btn btn-sm comments-reader" data-idx="${i}">Koment</button></td></tr>`).join('') : '<tr><td colspan="3" class="empty">Nav lasītāju</td></tr>';
+    _('readers-tbody').innerHTML = readersCache.length ? readersCache.map((r,i) => `<tr><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td><button class="btn btn-sm btn-primary edit-reader" data-idx="${i}">✎</button> <button class="btn btn-sm btn-danger delete-reader" data-id="${r.id}">✕</button> <button class="btn btn-sm comments-reader" data-idx="${i}">Koment${r.comments_count > 0 ? ' ('+r.comments_count+')' : ''}</button></td></tr>`).join('') : '<tr><td colspan="3" class="empty">Nav lasītāju</td></tr>';
   } catch(e) { _('readers-tbody').innerHTML = '<tr><td colspan="3" class="loading">Kļūda</td></tr>'; }
 }
 
