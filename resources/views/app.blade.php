@@ -52,6 +52,7 @@ th { background: #f8f9fa; font-weight: 600; }
 <a href="#" data-page="readers">Lasītāji</a>
 <a href="#" data-page="borrowings">Aizņēmumi</a>
 <a href="#" data-page="logs">Žurnāls</a>
+<a href="#" data-page="overdue">Kavētie</a>
 <span class="spacer"></span>
 <span class="user-info" id="user-info"></span>
 <span class="logout" onclick="logout()">→ Iziet</span>
@@ -86,6 +87,10 @@ th { background: #f8f9fa; font-weight: 600; }
 <h1>Žurnāls</h1>
 <table><thead><tr><th>Grāmata</th><th>Vecais skaits</th><th>Jaunais skaits</th><th>Laiks</th></tr></thead><tbody id="logs-tbody"></tbody></table>
 </div>
+<div id="page-overdue" class="page">
+<h1>Kavētie aizņēmumi</h1>
+<table><thead><tr><th>Grāmata</th><th>ISBN</th><th>Lasītājs</th><th>Aizņemts</th><th>Kavējums (dienas)</th></tr></thead><tbody id="overdue-tbody"></tbody></table>
+</div>
 </main>
 
 <div id="modal" class="modal">
@@ -104,6 +109,20 @@ th { background: #f8f9fa; font-weight: 600; }
 <button type="button" class="btn btn-primary" id="modal-save-btn">Saglabāt</button>
 </div>
 </form>
+</div>
+</div>
+
+<div id="comments-modal" class="modal">
+<div class="modal-body" style="max-width:600px">
+<h2 id="comments-modal-title">Komentāri</h2>
+<div id="comments-list" style="max-height:300px;overflow-y:auto;margin-bottom:1rem"></div>
+<div style="display:flex;gap:.5rem">
+<textarea id="comment-input" style="flex:1;padding:.5rem;border:1px solid #ccc;border-radius:6px;font-size:.875rem;resize:vertical" rows="2" placeholder="Rakstīt komentāru..."></textarea>
+<button class="btn btn-primary" id="comment-submit-btn" style="align-self:flex-end">→</button>
+</div>
+<div class="form-actions" style="margin-top:.5rem">
+<button type="button" class="btn" onclick="closeCommentsModal()">Aizvērt</button>
+</div>
 </div>
 </div>
 
@@ -176,6 +195,40 @@ if (token) {
 } else { showAuth(); }
 
 function closeModal() { _('modal').classList.remove('open'); editingId = null; }
+function closeCommentsModal() { _('comments-modal').classList.remove('open'); }
+
+let commentTarget = null;
+
+function openComments(type, id, label) {
+  commentTarget = { type, id };
+  _('comments-modal-title').textContent = 'Komentāri: ' + esc(label);
+  loadComments();
+  _('comments-modal').classList.add('open');
+}
+
+async function loadComments() {
+  if (!commentTarget) return;
+  try {
+    const url = '/comments?commentable_type=' + encodeURIComponent('App\\Models\\' + commentTarget.type) + '&commentable_id=' + commentTarget.id;
+    const data = await api('GET', url);
+    _('comments-list').innerHTML = data.length
+      ? data.map(c => '<div style="background:#f8f9fa;padding:.5rem .75rem;border-radius:6px;margin-bottom:.5rem"><div style="font-size:.75rem;color:#888;margin-bottom:.25rem">' + esc(c.user?.name||'') + ' — ' + (c.created_at||'') + '</div><div>' + esc(c.content) + '</div></div>').join('')
+      : '<div class="empty">Nav komentāru</div>';
+  } catch(e) { _('comments-list').innerHTML = '<div class="empty">Kļūda ielādējot</div>'; }
+}
+
+_('comment-submit-btn').onclick = async () => {
+  if (!commentTarget) return;
+  const input = _('comment-input');
+  const content = input.value.trim();
+  if (!content) return;
+  try {
+    await api('POST', '/comments', { commentable_type: 'App\\Models\\' + commentTarget.type, commentable_id: commentTarget.id, content });
+    input.value = '';
+    loadComments();
+    showToast('Komentārs pievienots');
+  } catch(e) { showToast(e, true); }
+};
 
 function showForm(fields) {
   document.querySelectorAll('#modal-form .form-group').forEach(g => g.style.display = 'none');
@@ -222,14 +275,14 @@ async function saveReader() {
 async function loadBooks() {
   try {
     booksCache = await api('GET', '/books');
-    _('books-tbody').innerHTML = booksCache.length ? booksCache.map((b,i) => `<tr><td>${esc(b.title)}</td><td>${esc(b.isbn)}</td><td>${b.available_copies}</td><td><button class="btn btn-sm btn-primary edit-book" data-idx="${i}">✎</button> <button class="btn btn-sm btn-danger delete-book" data-id="${b.id}">✕</button></td></tr>`).join('') : '<tr><td colspan="4" class="empty">Nav grāmatu</td></tr>';
+    _('books-tbody').innerHTML = booksCache.length ? booksCache.map((b,i) => `<tr><td>${esc(b.title)}</td><td>${esc(b.isbn)}</td><td>${b.available_copies}</td><td><button class="btn btn-sm btn-primary edit-book" data-idx="${i}">✎</button> <button class="btn btn-sm btn-danger delete-book" data-id="${b.id}">✕</button> <button class="btn btn-sm comments-book" data-idx="${i}">Koment</button></td></tr>`).join('') : '<tr><td colspan="4" class="empty">Nav grāmatu</td></tr>';
   } catch(e) { _('books-tbody').innerHTML = '<tr><td colspan="4" class="loading">Kļūda</td></tr>'; }
 }
 
 async function loadReaders() {
   try {
     readersCache = await api('GET', '/readers');
-    _('readers-tbody').innerHTML = readersCache.length ? readersCache.map((r,i) => `<tr><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td><button class="btn btn-sm btn-primary edit-reader" data-idx="${i}">✎</button> <button class="btn btn-sm btn-danger delete-reader" data-id="${r.id}">✕</button></td></tr>`).join('') : '<tr><td colspan="3" class="empty">Nav lasītāju</td></tr>';
+    _('readers-tbody').innerHTML = readersCache.length ? readersCache.map((r,i) => `<tr><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td><button class="btn btn-sm btn-primary edit-reader" data-idx="${i}">✎</button> <button class="btn btn-sm btn-danger delete-reader" data-id="${r.id}">✕</button> <button class="btn btn-sm comments-reader" data-idx="${i}">Koment</button></td></tr>`).join('') : '<tr><td colspan="3" class="empty">Nav lasītāju</td></tr>';
   } catch(e) { _('readers-tbody').innerHTML = '<tr><td colspan="3" class="loading">Kļūda</td></tr>'; }
 }
 
@@ -245,6 +298,13 @@ async function loadLogs() {
     const data = await api('GET', '/book-logs');
     _('logs-tbody').innerHTML = data.length ? data.map(l => `<tr><td>${esc(l.book?.title||'')}</td><td>${l.old_copies}</td><td>${l.new_copies}</td><td>${l.changed_at}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">Nav ierakstu</td></tr>';
   } catch(e) { _('logs-tbody').innerHTML = '<tr><td colspan="4" class="loading">Kļūda</td></tr>'; }
+}
+
+async function loadOverdue() {
+  try {
+    const data = await api('GET', '/overdue-borrowings');
+    _('overdue-tbody').innerHTML = data.length ? data.map(o => `<tr><td>${esc(o.book_title)}</td><td>${esc(o.isbn)}</td><td>${esc(o.reader_name)} (${esc(o.reader_email)})</td><td>${o.borrowed_at}</td><td>${o.days_overdue}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">Nav kavētu aizņēmumu</td></tr>';
+  } catch(e) { _('overdue-tbody').innerHTML = '<tr><td colspan="5" class="loading">Kļūda</td></tr>'; }
 }
 
 function esc(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
@@ -280,6 +340,16 @@ document.addEventListener('click', e => {
     api('PUT', '/borrowings/' + id + '/return').then(() => { loadBorrowings(); showToast('Grāmata atdota'); }).catch(e => showToast(e, true));
     return;
   }
+  if (btn.classList.contains('comments-book')) {
+    const b = booksCache[+btn.dataset.idx];
+    openComments('Book', b.id, b.title);
+    return;
+  }
+  if (btn.classList.contains('comments-reader')) {
+    const r = readersCache[+btn.dataset.idx];
+    openComments('Reader', r.id, r.name);
+    return;
+  }
   if (btn.dataset.action === 'add-book') { openBookModal(); return; }
   if (btn.dataset.action === 'add-reader') { openReaderModal(); return; }
   if (btn.dataset.action === 'add-borrowing') {
@@ -312,6 +382,7 @@ document.querySelectorAll('nav a').forEach(a => {
     if (a.dataset.page === 'readers') loadReaders();
     if (a.dataset.page === 'borrowings') loadBorrowings();
     if (a.dataset.page === 'logs') loadLogs();
+    if (a.dataset.page === 'overdue') loadOverdue();
   });
 });
 </script>
